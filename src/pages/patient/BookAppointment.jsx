@@ -5,6 +5,7 @@ import Input from '../../components/Input'
 import Select from '../../components/Select'
 import Button from '../../components/Button'
 import { hospitals, departments, timeSlots } from '../../data/mockData'
+import { appointmentsApi } from '../../services/api'
 
 export default function BookAppointment() {
   const navigate = useNavigate()
@@ -18,6 +19,8 @@ export default function BookAppointment() {
     timeSlot: '',
   })
   const [errors, setErrors] = useState({})
+  const [loading, setLoading] = useState(false)
+  const [apiError, setApiError] = useState('')
 
   const filteredDepartments = form.hospital
     ? departments.filter((d) => d.hospitalId === parseInt(form.hospital))
@@ -36,11 +39,33 @@ export default function BookAppointment() {
     return Object.keys(next).length === 0
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    setApiError('')
     if (!validate()) return
-    setSubmitted(true)
-    setTimeout(() => navigate('/patient'), 2000)
+    const hospitalName = hospitals.find((h) => String(h.id) === form.hospital)?.name || form.hospital
+    const departmentName = departments.find((d) => String(d.id) === form.department)?.name || form.department
+    setLoading(true)
+    try {
+      const res = await appointmentsApi.create({
+        name: form.name.trim(),
+        age: Number(form.age),
+        phone: form.phone.trim(),
+        hospital: hospitalName,
+        department: departmentName,
+        timeSlot: form.timeSlot,
+      })
+      if (res.success && res.data) {
+        setSubmitted(true)
+        setTimeout(() => navigate('/patient'), 2000)
+      } else {
+        setApiError(res.message || 'Failed to book appointment')
+      }
+    } catch (err) {
+      setApiError(err.message || 'Failed to book appointment')
+    } finally {
+      setLoading(false)
+    }
   }
 
   if (submitted) {
@@ -115,7 +140,10 @@ export default function BookAppointment() {
             onChange={(e) => setForm({ ...form, timeSlot: e.target.value })}
             error={errors.timeSlot}
           />
-          <Button type="submit" className="w-full sm:w-auto" size="lg">Book Appointment</Button>
+          {apiError && <p className="text-sm font-medium text-rose-600">{apiError}</p>}
+          <Button type="submit" className="w-full sm:w-auto" size="lg" disabled={loading}>
+            {loading ? 'Booking...' : 'Book Appointment'}
+          </Button>
         </form>
       </Card>
     </div>

@@ -1,9 +1,39 @@
+import { useState, useEffect } from 'react'
 import Card from '../../components/Card'
 import ChartPlaceholder from '../../components/ChartPlaceholder'
 import Badge from '../../components/Badge'
-import { analyticsMetrics } from '../../data/mockData'
+import { appointmentsApi, bedsApi } from '../../services/api'
 
 export default function Analytics() {
+  const [metrics, setMetrics] = useState([
+    { label: 'Total Patients', value: '—', change: '—', trend: 'up' },
+    { label: 'Avg Wait Time', value: '—', change: '—', trend: 'down' },
+    { label: 'Occupancy Rate', value: '—', change: '—', trend: 'up' },
+    { label: 'Completed Today', value: '—', change: '—', trend: 'up' },
+  ])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    Promise.all([appointmentsApi.getAll(), bedsApi.getAll()])
+      .then(([apptsRes, bedsRes]) => {
+        const appts = apptsRes.success ? apptsRes.data : []
+        const beds = bedsRes.success ? bedsRes.data : []
+        const totalBeds = beds.length
+        const availableBeds = beds.filter((b) => b.isAvailable).length
+        const occupancy = totalBeds > 0 ? Math.round(((totalBeds - availableBeds) / totalBeds) * 100) : 0
+        const completed = appts.filter((a) => a.status === 'completed').length
+        setMetrics([
+          { label: 'Total Patients', value: String(appts.length), change: '—', trend: 'up' },
+          { label: 'Avg Wait Time', value: '—', change: '—', trend: 'down' },
+          { label: 'Occupancy Rate', value: `${occupancy}%`, change: '—', trend: 'up' },
+          { label: 'Completed Today', value: String(completed), change: '—', trend: 'up' },
+        ])
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false))
+  }, [])
+
   return (
     <div className="space-y-8">
       <div>
@@ -11,8 +41,11 @@ export default function Analytics() {
         <p className="text-slate-600 mt-2 text-base leading-relaxed">Performance metrics and insights</p>
       </div>
 
+      {error && <p className="text-sm font-medium text-rose-600">{error}</p>}
+      {loading && <p className="text-slate-600 font-medium">Loading metrics...</p>}
+
       <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {analyticsMetrics.map((m) => (
+        {metrics.map((m) => (
           <Card key={m.label} hover>
             <p className="text-sm font-semibold text-slate-500 uppercase tracking-wider">{m.label}</p>
             <div className="flex items-baseline gap-3 mt-2">

@@ -2,11 +2,16 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import Input from '../components/Input'
 import Button from '../components/Button'
+import { useAuth } from '../context/AuthContext'
+import { authApi } from '../services/api'
 
 export default function Signup() {
   const navigate = useNavigate()
+  const { setUser } = useAuth()
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
   const [errors, setErrors] = useState({})
+  const [loading, setLoading] = useState(false)
+  const [apiError, setApiError] = useState('')
 
   const validate = () => {
     const next = {}
@@ -20,10 +25,29 @@ export default function Signup() {
     return Object.keys(next).length === 0
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    setApiError('')
     if (!validate()) return
-    navigate('/patient')
+    setLoading(true)
+    try {
+      const res = await authApi.register({
+        name: form.name,
+        email: form.email,
+        password: form.password,
+        role: 'patient',
+      })
+      if (res.success && res.data) {
+        setUser(res.data)
+        navigate('/patient')
+      } else {
+        setApiError(res.message || 'Registration failed')
+      }
+    } catch (err) {
+      setApiError(err.message || 'Registration failed')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -68,7 +92,10 @@ export default function Signup() {
             onChange={(e) => setForm({ ...form, confirm: e.target.value })}
             error={errors.confirm}
           />
-          <Button type="submit" className="w-full" size="lg">Create account</Button>
+          {apiError && <p className="text-sm font-medium text-rose-600">{apiError}</p>}
+          <Button type="submit" className="w-full" size="lg" disabled={loading}>
+            {loading ? 'Creating account...' : 'Create account'}
+          </Button>
         </form>
         <p className="mt-8 text-center text-slate-600 text-sm font-medium">
           Already have an account?{' '}

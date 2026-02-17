@@ -1,8 +1,9 @@
+import { useState, useEffect, useCallback } from 'react'
 import Card from '../../components/Card'
 import Table from '../../components/Table'
 import Badge from '../../components/Badge'
 import Button from '../../components/Button'
-import { beds } from '../../data/mockData'
+import { bedsApi } from '../../services/api'
 
 const statusVariant = {
   available: 'success',
@@ -10,7 +11,52 @@ const statusVariant = {
   maintenance: 'warning',
 }
 
+function formatBed(bed, index) {
+  return {
+    id: bed._id,
+    _id: bed._id,
+    number: bed.number != null ? String(bed.number) : `B${index + 1}`,
+    type: bed.type || '—',
+    hospital: bed.hospital,
+    status: bed.isAvailable === true ? 'available' : 'occupied',
+    isAvailable: bed.isAvailable,
+  }
+}
+
 export default function BedManagement() {
+  const [beds, setBeds] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [togglingId, setTogglingId] = useState(null)
+
+  const fetchBeds = useCallback(() => {
+    setError('')
+    bedsApi
+      .getAll()
+      .then((res) => {
+        if (res.success && Array.isArray(res.data)) {
+          setBeds(res.data.map((b, i) => formatBed(b, i)))
+        }
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false))
+  }, [])
+
+  useEffect(() => {
+    fetchBeds()
+  }, [fetchBeds])
+
+  const handleToggle = (row) => {
+    setTogglingId(row._id)
+    bedsApi
+      .updateAvailability(row._id, !row.isAvailable)
+      .then((res) => {
+        if (res.success) fetchBeds()
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setTogglingId(null))
+  }
+
   const columns = [
     { key: 'number', label: 'Bed #' },
     {
@@ -24,16 +70,21 @@ export default function BedManagement() {
       render: (row) => <Badge variant={statusVariant[row.status] || 'default'}>{row.status}</Badge>,
     },
     {
-      key: 'patientId',
-      label: 'Patient',
-      render: (row) => row.patientId ? `#${row.patientId}` : '—',
+      key: 'hospital',
+      label: 'Hospital',
+      render: (row) => row.hospital || '—',
     },
     {
       key: 'actions',
       label: 'Actions',
       render: (row) => (
-        <Button size="sm" variant={row.status === 'available' ? 'secondary' : 'ghost'}>
-          {row.status === 'available' ? 'Assign' : 'Toggle'}
+        <Button
+          size="sm"
+          variant={row.status === 'available' ? 'secondary' : 'ghost'}
+          onClick={() => handleToggle(row)}
+          disabled={togglingId === row._id}
+        >
+          {togglingId === row._id ? 'Updating...' : row.status === 'available' ? 'Assign' : 'Toggle'}
         </Button>
       ),
     },
@@ -66,7 +117,12 @@ export default function BedManagement() {
       </div>
 
       <Card>
-        <Table columns={columns} data={beds} />
+        {error && <p className="text-sm font-medium text-rose-600 mb-4">{error}</p>}
+        {loading ? (
+          <p className="py-8 text-slate-600 font-medium">Loading beds...</p>
+        ) : (
+          <Table columns={columns} data={beds} />
+        )}
       </Card>
     </div>
   )

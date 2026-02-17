@@ -1,29 +1,54 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Card from '../../components/Card'
 import Input from '../../components/Input'
 import Button from '../../components/Button'
 import Table from '../../components/Table'
 import Badge from '../../components/Badge'
-import { appointments, hospitals, departments } from '../../data/mockData'
+import { useAuth } from '../../context/AuthContext'
+import { appointmentsApi } from '../../services/api'
 
-const MOCK_USER = { name: 'John Doe', age: 35, phone: '+1 234 567 8900', email: 'john@example.com' }
+function formatDate(dateStr) {
+  if (!dateStr) return '—'
+  return new Date(dateStr).toLocaleDateString()
+}
 
 export default function PatientProfile() {
+  const { user } = useAuth()
   const [editing, setEditing] = useState(false)
-  const [form, setForm] = useState(MOCK_USER)
-
-  const appointmentHistory = appointments.map((a) => {
-    const hospital = hospitals.find((h) => h.id === a.hospitalId)
-    const dept = departments.find((d) => d.id === a.departmentId)
-    return {
-      id: a.id,
-      date: a.date,
-      time: a.time,
-      hospital: hospital?.name,
-      department: dept?.name,
-      status: a.status,
-    }
+  const [form, setForm] = useState({
+    name: user?.name ?? '',
+    age: user?.age ?? '',
+    phone: user?.phone ?? '',
+    email: user?.email ?? '',
   })
+  const [appointmentHistory, setAppointmentHistory] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (user) setForm((f) => ({ ...f, name: user.name, email: user.email }))
+  }, [user])
+
+  useEffect(() => {
+    appointmentsApi
+      .getAll()
+      .then((res) => {
+        if (res.success && Array.isArray(res.data)) {
+          setAppointmentHistory(
+            res.data.map((a) => ({
+              id: a._id,
+              date: formatDate(a.createdAt),
+              time: a.timeSlot,
+              hospital: a.hospital,
+              department: a.department,
+              status: a.status,
+            }))
+          )
+        }
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false))
+  }, [])
 
   const columns = [
     { key: 'date', label: 'Date' },
@@ -87,7 +112,12 @@ export default function PatientProfile() {
 
       <Card>
         <h2 className="text-lg font-semibold text-slate-900 mb-6 tracking-tight">Appointment History</h2>
-        <Table columns={columns} data={appointmentHistory} />
+        {error && <p className="text-sm font-medium text-rose-600 mb-4">{error}</p>}
+        {loading ? (
+          <p className="text-slate-600 font-medium">Loading...</p>
+        ) : (
+          <Table columns={columns} data={appointmentHistory} />
+        )}
       </Card>
     </div>
   )

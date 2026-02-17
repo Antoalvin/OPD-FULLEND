@@ -1,4 +1,5 @@
 import { Routes, Route } from 'react-router-dom'
+import { useAuth } from './context/AuthContext'
 import Landing from './pages/Landing'
 import Login from './pages/Login'
 import Signup from './pages/Signup'
@@ -13,10 +14,14 @@ import QueueManagement from './pages/admin/QueueManagement'
 import BedManagement from './pages/admin/BedManagement'
 import Analytics from './pages/admin/Analytics'
 
-const MOCK_PATIENT = { name: 'John Doe', role: 'Patient' }
-const MOCK_ADMIN = { name: 'Admin User', role: 'admin' }
+const defaultPatient = { name: 'Patient', role: 'patient' }
+const defaultAdmin = { name: 'Admin', role: 'admin' }
 
 function App() {
+  const { user } = useAuth()
+  const patientUser = user && user.role === 'patient' ? user : defaultPatient
+  const adminUser = user && user.role === 'admin' ? user : defaultAdmin
+
   return (
     <Routes>
       <Route path="/" element={<Landing />} />
@@ -26,14 +31,14 @@ function App() {
         <Route path="/signup" element={<Signup />} />
       </Route>
 
-      <Route element={<DashboardLayout mode="patient" user={MOCK_PATIENT} />}>
+      <Route element={<DashboardLayout mode="patient" user={patientUser} />}>
         <Route path="/patient" element={<PatientDashboard />} />
         <Route path="/patient/book" element={<BookAppointment />} />
         <Route path="/patient/queue" element={<QueueStatus />} />
         <Route path="/patient/profile" element={<PatientProfile />} />
       </Route>
 
-      <Route element={<DashboardLayout mode="admin" user={MOCK_ADMIN} />}>
+      <Route element={<DashboardLayout mode="admin" user={adminUser} />}>
         <Route path="/admin" element={<AdminDashboard />} />
         <Route path="/admin/queue" element={<QueueManagement />} />
         <Route path="/admin/beds" element={<BedManagement />} />

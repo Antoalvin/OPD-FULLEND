@@ -1,12 +1,37 @@
+import { useState, useEffect } from 'react'
 import Card from '../../components/Card'
 import Badge from '../../components/Badge'
+import { appointmentsApi } from '../../services/api'
 
 export default function QueueStatus() {
-  const queueNumber = 'Q003'
-  const position = 3
-  const totalAhead = 2
-  const estWait = '~25 min'
+  const [queue, setQueue] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    appointmentsApi
+      .getQueue()
+      .then((res) => {
+        if (res.success && Array.isArray(res.data)) setQueue(res.data)
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const position = queue.length
+  const totalAhead = Math.max(0, position - 1)
+  const queueNumber = position > 0 ? `Q${String(position).padStart(3, '0')}` : '—'
+  const estWait = position <= 1 ? '~5 min' : `~${Math.min(60, position * 10)} min`
   const status = 'waiting'
+
+  if (loading) {
+    return (
+      <div className="max-w-2xl">
+        <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Queue Status</h1>
+        <p className="text-slate-600 mt-2 mb-8">Loading queue...</p>
+      </div>
+    )
+  }
 
   return (
     <div className="max-w-2xl space-y-8">
@@ -14,6 +39,8 @@ export default function QueueStatus() {
         <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Queue Status</h1>
         <p className="text-slate-600 mt-2 text-base leading-relaxed">Track your position in the queue</p>
       </div>
+
+      {error && <p className="text-sm font-medium text-rose-600 mb-4">{error}</p>}
 
       <Card>
         <div className="text-center py-12">
@@ -30,7 +57,7 @@ export default function QueueStatus() {
         <div className="space-y-5">
           <div className="flex justify-between text-sm font-medium">
             <span className="text-slate-600">Position in queue</span>
-            <span className="font-semibold text-slate-900">{position} of 5</span>
+            <span className="font-semibold text-slate-900">{position} of {Math.max(position, queue.length)}</span>
           </div>
           <div className="h-3 bg-slate-100 rounded-full overflow-hidden">
             <div

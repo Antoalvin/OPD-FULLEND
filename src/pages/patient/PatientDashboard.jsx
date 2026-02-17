@@ -1,12 +1,29 @@
+import { useState, useEffect } from 'react'
 import Card from '../../components/Card'
 import Badge from '../../components/Badge'
 import Button from '../../components/Button'
 import NotificationPanel from '../../components/NotificationPanel'
 import { Link } from 'react-router-dom'
-
-const MOCK_USER = { name: 'John Doe', role: 'Patient' }
+import { useAuth } from '../../context/AuthContext'
+import { appointmentsApi } from '../../services/api'
 
 export default function PatientDashboard() {
+  const { user } = useAuth()
+  const [queueSize, setQueueSize] = useState(0)
+  const [nextAppointment, setNextAppointment] = useState(null)
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    appointmentsApi.getQueue().then((res) => {
+      if (res.success && Array.isArray(res.data)) {
+        setQueueSize(res.data.length)
+        setNextAppointment(res.data[0] || null)
+      }
+    }).catch(() => {}).finally(() => setLoading(false))
+  }, [])
+
+  const displayName = user?.name ?? 'Patient'
+
   return (
     <div className="space-y-8">
       <div>
@@ -19,8 +36,10 @@ export default function PatientDashboard() {
           <Card hover>
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
               <div>
-                <h2 className="text-xl font-semibold text-slate-900 tracking-tight">Welcome, {MOCK_USER.name}</h2>
-                <p className="text-slate-600 mt-2 leading-relaxed">You have an upcoming appointment today.</p>
+                <h2 className="text-xl font-semibold text-slate-900 tracking-tight">Welcome, {displayName}</h2>
+                <p className="text-slate-600 mt-2 leading-relaxed">
+                  {nextAppointment ? 'You have an upcoming appointment today.' : 'Book an appointment to get started.'}
+                </p>
               </div>
               <Link to="/patient/book">
                 <Button>Book Appointment</Button>
@@ -31,14 +50,25 @@ export default function PatientDashboard() {
           <div className="grid sm:grid-cols-2 gap-6">
             <Card hover>
               <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Appointment Status</h3>
-              <p className="text-2xl font-bold text-slate-900 tracking-tight">Confirmed</p>
-              <p className="text-slate-600 mt-2 font-medium">Cardiology • Today, 10:00 AM</p>
-              <Badge variant="success" className="mt-4">Upcoming</Badge>
+              {loading ? (
+                <p className="text-slate-600 font-medium">Loading...</p>
+              ) : nextAppointment ? (
+                <>
+                  <p className="text-2xl font-bold text-slate-900 tracking-tight">Confirmed</p>
+                  <p className="text-slate-600 mt-2 font-medium">{nextAppointment.department} • {nextAppointment.timeSlot}</p>
+                  <Badge variant="success" className="mt-4">Upcoming</Badge>
+                </>
+              ) : (
+                <>
+                  <p className="text-2xl font-bold text-slate-900 tracking-tight">None</p>
+                  <p className="text-slate-600 mt-2 font-medium">Book an appointment to see status</p>
+                </>
+              )}
             </Card>
             <Card hover>
-              <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Queue Position</h3>
-              <p className="text-2xl font-bold text-teal-600 tracking-tight">#3</p>
-              <p className="text-slate-600 mt-2 font-medium">General Medicine</p>
+              <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-3">Queue Size</h3>
+              <p className="text-2xl font-bold text-teal-600 tracking-tight">#{queueSize}</p>
+              <p className="text-slate-600 mt-2 font-medium">Waiting in queue</p>
               <Link to="/patient/queue">
                 <Button variant="outline" size="sm" className="mt-4">View Queue</Button>
               </Link>
